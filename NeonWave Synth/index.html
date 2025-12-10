@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeonWave | Advanced Web Synthesizer</title>
+    <style>
+        :root {
+            --bg-color: #121214;
+            --panel-bg: #1e1e24;
+            --text-color: #e0e0e0;
+            --accent-main: #00ff9d;
+            /* Serum Green */
+            --accent-dim: #008f58;
+            --accent-secondary: #00d0ff;
+            /* Blue accent */
+            --accent-drum: #ff0055;
+            /* Drum accent */
+            --knob-size: 50px;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            margin: 0 0 20px 0;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            font-size: 1.5rem;
+            color: var(--accent-main);
+            text-shadow: 0 0 10px rgba(0, 255, 157, 0.3);
+        }
+
+        /* --- Layout --- */
+        .synth-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            max-width: 1200px;
+            width: 100%;
+            background: #000;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+            border: 1px solid #333;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border-radius: 4px;
+            padding: 15px;
+            border: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .panel h2 {
+            margin: 0 0 15px 0;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            color: #888;
+            border-bottom: 2px solid var(--accent-dim);
+            padding-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+            gap: 10px;
+            justify-items: center;
+        }
+
+        /* --- Visualizer --- */
+        .visualizer-panel {
+            grid-column: span 4;
+            height: 120px;
+            padding: 0;
+            background: #000;
+            overflow: hidden;
+            border: 1px solid var(--accent-dim);
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* --- Components --- */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 10px;
+            width: 100%;
+        }
+
+        label {
+            font-size: 0.7rem;
+            margin-top: 5px;
+            color: #aaa;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        /* Custom Range Slider (Knob simulation) */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            margin: 10px 0;
+        }
+
+        input[type=range]:focus {
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #333;
+            border-radius: 2px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: var(--accent-main);
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -6px;
+            box-shadow: 0 0 10px var(--accent-main);
+        }
+
+        select {
+            background: #111;
+            color: var(--accent-main);
+            border: 1px solid #444;
+            padding: 4px;
+            border-radius: 3px;
+            width: 100%;
+            font-size: 0.8rem;
+        }
+
+        input[type=checkbox] {
+            accent-color: var(--accent-main);
+            cursor: pointer;
+        }
+
+        /* --- Sequencer --- */
+        .performance-section {
+            grid-column: span 4;
+            background: #151518;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sequencer-header {
+            padding: 10px 15px;
+            background: #222;
+            color: #888;
+            font-size: 0.8rem;
+            border-bottom: 1px solid #333;
+            text-transform: uppercase;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .sequencer-grid {
+            display: grid;
+            grid-template-columns: repeat(16, 1fr);
+            gap: 2px;
+            padding: 15px;
+            background: #1a1a1d;
+        }
+
+        .step-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .step-btn {
+            width: 100%;
+            height: 30px;
+            background: #333;
+            border: 1px solid #444;
+            cursor: pointer;
+            border-radius: 2px;
+            transition: all 0.1s;
+        }
+
+        .step-btn.active {
+            background: var(--accent-secondary);
+            box-shadow: 0 0 8px var(--accent-secondary);
+            border-color: #fff;
+        }
+
+        .step-btn.current {
+            border: 2px solid #fff;
+        }
+
+        .step-btn.current.active {
+            background: #fff;
+            box-shadow: 0 0 15px #fff;
+        }
+
+        .pitch-slider {
+            width: 100%;
+            height: 60px;
+            writing-mode: bt-lr;
+            /* IE/Edge */
+            -webkit-appearance: slider-vertical;
+            /* Webkit */
+            appearance: slider-vertical;
+            opacity: 0.7;
+        }
+
+        /* --- Keyboard --- */
+        .keyboard-wrapper {
+            width: 100%;
+            padding: 0 15px 15px 15px;
+            background: #1a1a1d;
+            border-top: 1px solid #333;
+        }
+
+        .keyboard-panel {
+            display: flex;
+            justify-content: center;
+            overflow-x: auto;
+            position: relative;
+            padding-top: 10px;
+        }
+
+        .key {
+            width: 40px;
+            height: 120px;
+            background: #fff;
+            border: 1px solid #ccc;
+            border-radius: 0 0 4px 4px;
+            margin: 0 2px;
+            position: relative;
+            cursor: pointer;
+            z-index: 1;
+        }
+
+        .key.black {
+            width: 28px;
+            height: 75px;
+            background: #000;
+            color: #fff;
+            margin-left: -14px;
+            margin-right: -14px;
+            z-index: 2;
+            border: 1px solid #333;
+        }
+
+        .key.active {
+            background: var(--accent-main) !important;
+            box-shadow: 0 0 15px var(--accent-main);
+            transform: translateY(2px);
+        }
+
+        .key.black.active {
+            background: var(--accent-dim) !important;
+        }
+
+        .key.seq-active {
+            background: var(--accent-secondary) !important;
+            box-shadow: 0 0 15px var(--accent-secondary);
+        }
+
+        /* --- LFO Matrix --- */
+        .lfo-matrix {
+            grid-column: span 4;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .lfo-module {
+            background: #1a1a1d;
+            border: 1px solid #333;
+            padding: 10px;
+            border-radius: 4px;
+        }
+
+        .lfo-module h3 {
+            margin: 0 0 10px 0;
+            font-size: 0.7rem;
+            color: var(--accent-secondary);
+            border-bottom: 1px solid #333;
+        }
+
+        /* --- Drum Machine --- */
+        .drum-section {
+            grid-column: span 4;
+            background: #1a1a1d;
+            border: 1px solid #333;
+            padding: 10px;
+            margin-top: 15px;
+            border-radius: 4px;
+        }
+
+        .drum-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+            gap: 5px;
+        }
+
+        .drum-label {
+            width: 60px;
+            font-size: 0.7rem;
+            color: var(--accent-drum);
+            font-weight: bold;
+            text-align: right;
+            padding-right: 10px;
+        }
+
+        .drum-controls {
+            display: flex;
+            gap: 5px;
+            width: 100px;
+        }
+
+        .drum-controls input[type=range] {
+            margin: 0;
+            height: 20px;
+        }
+
+        .drum-step-container {
+            display: grid;
+            grid-template-columns: repeat(16, 1fr);
+            flex-grow: 1;
+            gap: 2px;
+        }
+
+        .drum-step {
+            height: 25px;
+            background: #333;
+            border: 1px solid #444;
+            cursor: pointer;
+            border-radius: 2px;
+        }
+
+        .drum-step.active {
+            background: var(--accent-drum);
+            box-shadow: 0 0 5px var(--accent-drum);
+        }
+
+        .drum-step.current {
+            border: 1px solid #fff;
+            filter: brightness(1.5);
+        }
+
+        /* --- Global Controls --- */
+        .transport {
+            grid-column: span 4;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 10px;
+            background: #222;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+
+        button.btn-main {
+            background: transparent;
+            border: 2px solid var(--accent-main);
+            color: var(--accent-main);
+            padding: 10px 30px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s;
+        }
+
+        button.btn-main:hover {
+            background: var(--accent-main);
+            color: #000;
+        }
+
+        button.btn-rec {
+            border-color: #ff4444;
+            color: #ff4444;
+        }
+
+        button.btn-rec.recording {
+            background: #ff4444;
+            color: white;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .synth-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .visualizer-panel,
+            .performance-section,
+            .transport,
+            .lfo-matrix,
+            .drum-section {
+                grid-column: span 2;
+            }
+
+            .lfo-matrix {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>NeonWave <span style="font-size: 0.5em; color: #888; vertical-align: middle;">PRO</span></h1>
+
+    <div class="transport">
+        <button class="btn-main" id="initAudioBtn">Start Audio Engine</button>
+        <button class="btn-main" id="seqPlayBtn">Play All</button>
+        <button class="btn-main btn-rec" id="recordBtn">Rec .WAV</button>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <label>BPM</label>
+            <input type="number" id="bpmInput" value="120" min="40" max="240"
+                style="width: 50px; background: #111; border: 1px solid #444; color: #fff; padding: 5px;">
+        </div>
+    </div>
+
+    <div class="synth-container">
+
+        <!-- VISUALIZER -->
+        <div class="panel visualizer-panel">
+            <canvas id="visualizer"></canvas>
+        </div>
+
+        <!-- OSC A -->
+        <div class="panel">
+            <h2>Oscillator A</h2>
+            <div class="controls-grid">
+                <div class="control-group">
+                    <select id="oscA-type">
+                        <option value="sawtooth">Saw</option>
+                        <option value="square">Square</option>
+                        <option value="sine">Sine</option>
+                        <option value="triangle">Tri</option>
+                    </select>
+                    <label>Wave</label>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="oscA-oct" min="-2" max="2" step="1" value="0">
+                    <label>Octave</label>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="oscA-mix" min="0" max="1" step="0.01" value="0.8">
+                    <label>Level</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- OSC B -->
+        <div class="panel">
+            <h2>Oscillator B</h2>
+            <div class="controls-grid">
+                <div class="control-group">
+                    <select id="oscB-type">
+                        <option value="square">Square</option>
+                        <option value="sawtooth">Saw</option>
+                        <option value="sine">Sine</option>
+                        <option value="triangle">Tri</option>
+                    </select>
+                    <label>Wave</label>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="oscB-oct" min="-2" max="2" step="1" value="0">
+                    <label>Octave</label>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="oscB-mix" min="0" max="1" step="0.01" value="0.0">
+                    <label>Level</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- FILTER -->
+        <div class="panel">
+            <h2>Filter</h2>
+            <div class="controls-grid">
+                <div class="control-group">
+                    <select id="filter-type">
+                        <option value="lowpass">Lowpass</option>
+                        <option value="highpass">Highpass</option>
+                        <option value="bandpass">Bandpass</option>
+                    </select>
+                    <label>Type</label>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="filter-cutoff" min="20" max="15000" step="1" value="2000">
+                    <label>Cutoff</label>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="filter-res" min="0" max="20" step="0.1" value="1">
+                    <label>Res</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- ENVELOPE -->
+        <div class="panel">
+            <h2>Envelope</h2>
+            <div class="controls-grid">
+                <div class="control-group">
+                    <input type="range" id="env-a" min="0.01" max="2" step="0.01" value="0.05">
+                    <label>A</label>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="env-d" min="0.1" max="2" step="0.01" value="0.3">
+                    <label>D</label>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="env-s" min="0" max="1" step="0.01" value="0.5">
+                    <label>S</label>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="env-r" min="0.01" max="4" step="0.01" value="0.5">
+                    <label>R</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- FX RACK -->
+        <div class="panel" style="grid-column: span 4;">
+            <h2>FX Rack (Global)</h2>
+            <div style="display: flex; gap: 40px; justify-content: center;">
+                <div class="control-group">
+                    <label style="color:var(--accent-secondary); font-weight:bold;">DISTORTION</label>
+                    <input type="range" id="fx-dist" min="0" max="100" value="0" style="width: 100px;">
+                </div>
+                <div class="control-group">
+                    <label style="color:var(--accent-secondary); font-weight:bold;">FLANGER</label>
+                    <input type="range" id="fx-flange-mix" min="0" max="0.8" step="0.01" value="0"
+                        style="width: 100px;">
+                    <label>Mix</label>
+                </div>
+                <div class="control-group">
+                    <label style="color:var(--accent-secondary); font-weight:bold;">PHASER</label>
+                    <input type="range" id="fx-phase-rate" min="0" max="10" step="0.1" value="0" style="width: 100px;">
+                    <label>Rate</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- LFO MATRIX (4 LFOs) -->
+        <div class="panel lfo-matrix">
+            <h2 style="grid-column: span 4; border:none; color: var(--accent-secondary);">Modulation Matrix</h2>
+
+            <!-- LFO 1 -->
+            <div class="lfo-module">
+                <h3>LFO 1</h3>
+                <div class="control-group">
+                    <select id="lfo1-target">
+                        <option value="none">Target: None</option>
+                        <option value="cutoff">Filter Cutoff</option>
+                        <option value="pitch">Osc Pitch</option>
+                        <option value="dist">Distortion</option>
+                        <option value="drumPitch">Drum Pitch</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <select id="lfo1-shape">
+                        <option value="sine">Sine</option>
+                        <option value="square">Square</option>
+                        <option value="sawtooth">Saw</option>
+                        <option value="triangle">Tri</option>
+                    </select>
+                </div>
+                <div class="controls-grid">
+                    <div class="control-group">
+                        <input type="range" id="lfo1-rate" min="0.1" max="20" step="0.1" value="1">
+                        <label>Rate</label>
+                    </div>
+                    <div class="control-group">
+                        <input type="range" id="lfo1-depth" min="0" max="100" value="0">
+                        <label>Depth</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LFO 2 -->
+            <div class="lfo-module">
+                <h3>LFO 2</h3>
+                <div class="control-group">
+                    <select id="lfo2-target">
+                        <option value="none">Target: None</option>
+                        <option value="cutoff">Filter Cutoff</option>
+                        <option value="pitch">Osc Pitch</option>
+                        <option value="dist">Distortion</option>
+                        <option value="drumPitch">Drum Pitch</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <select id="lfo2-shape">
+                        <option value="sine">Sine</option>
+                        <option value="square">Square</option>
+                        <option value="sawtooth">Saw</option>
+                        <option value="triangle">Tri</option>
+                    </select>
+                </div>
+                <div class="controls-grid">
+                    <div class="control-group">
+                        <input type="range" id="lfo2-rate" min="0.1" max="20" step="0.1" value="2">
+                        <label>Rate</label>
+                    </div>
+                    <div class="control-group">
+                        <input type="range" id="lfo2-depth" min="0" max="100" value="0">
+                        <label>Depth</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LFO 3 -->
+            <div class="lfo-module">
+                <h3>LFO 3</h3>
+                <div class="control-group">
+                    <select id="lfo3-target">
+                        <option value="none">Target: None</option>
+                        <option value="cutoff">Filter Cutoff</option>
+                        <option value="pitch">Osc Pitch</option>
+                        <option value="dist">Distortion</option>
+                        <option value="drumPitch">Drum Pitch</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <select id="lfo3-shape">
+                        <option value="sine">Sine</option>
+                        <option value="square">Square</option>
+                        <option value="sawtooth">Saw</option>
+                        <option value="triangle">Tri</option>
+                    </select>
+                </div>
+                <div class="controls-grid">
+                    <div class="control-group">
+                        <input type="range" id="lfo3-rate" min="0.1" max="20" step="0.1" value="4">
+                        <label>Rate</label>
+                    </div>
+                    <div class="control-group">
+                        <input type="range" id="lfo3-depth" min="0" max="100" value="0">
+                        <label>Depth</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LFO 4 -->
+            <div class="lfo-module">
+                <h3>LFO 4</h3>
+                <div class="control-group">
+                    <select id="lfo4-target">
+                        <option value="none">Target: None</option>
+                        <option value="cutoff">Filter Cutoff</option>
+                        <option value="pitch">Osc Pitch</option>
+                        <option value="dist">Distortion</option>
+                        <option value="drumPitch">Drum Pitch</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <select id="lfo4-shape">
+                        <option value="sine">Sine</option>
+                        <option value="square">Square</option>
+                        <option value="sawtooth">Saw</option>
+                        <option value="triangle">Tri</option>
+                    </select>
+                </div>
+                <div class="controls-grid">
+                    <div class="control-group">
+                        <input type="range" id="lfo4-rate" min="0.1" max="20" step="0.1" value="8">
+                        <label>Rate</label>
+                    </div>
+                    <div class="control-group">
+                        <input type="range" id="lfo4-depth" min="0" max="100" value="0">
+                        <label>Depth</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SEQUENCER & KEYBOARD -->
+        <div class="performance-section">
+            <div class="sequencer-header">
+                <span>Synth Sequencer</span>
+            </div>
+
+            <div class="sequencer-grid" id="sequencer-grid">
+                <!-- Generated by JS -->
+            </div>
+
+            <!-- DRUM MACHINE SECTION -->
+            <div class="drum-section">
+                <div class="sequencer-header" style="background:transparent; padding-left:0; color:var(--accent-drum);">
+                    Drum Machine
+                </div>
+                <!-- Rows Generated by JS -->
+                <div id="drum-rows-container"></div>
+            </div>
+
+            <div class="keyboard-wrapper">
+                <div class="keyboard-panel" id="keyboard">
+                    <!-- Generated by JS -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /* --- CORE AUDIO ENGINE --- */
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        let masterGain;
+        let limiter;
+        let analyser;
+        let voices = {};
+
+        // FX Nodes
+        let distNode;
+        let flangerDelay, flangerLfo, flangerGain, flangerFeedback;
+        let inputNode; // Main Synth Input
+        let drumBus;   // Drum Bus Input
+
+        // Global Modulators (4 LFOs)
+        let globalLFOs = []; // Array of { osc, gain, depthNode }
+
+        // Recording
+        let destNode;
+        let mediaRecorder;
+        let recordedChunks = [];
+        let isRecording = false;
+
+        // Note Data
+        const NOTE_FREQS = {
+            'C': 261.63, 'C#': 277.18, 'D': 293.66, 'D#': 311.13, 'E': 329.63, 'F': 349.23,
+            'F#': 369.99, 'G': 392.00, 'G#': 415.30, 'A': 440.00, 'A#': 466.16, 'B': 493.88
+        };
+        const KEY_MAP = {
+            'a': 'C3', 'w': 'C#3', 's': 'D3', 'e': 'D#3', 'd': 'E3', 'f': 'F3',
+            't': 'F#3', 'g': 'G3', 'y': 'G#3', 'h': 'A3', 'u': 'A#3', 'j': 'B3',
+            'k': 'C4', 'o': 'C#4', 'l': 'D4', 'p': 'D#4', ';': 'E4'
+        };
+
+        // --- INIT AUDIO ---
+        async function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new AudioContext();
+
+            // Master Chain
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.5;
+
+            limiter = audioCtx.createDynamicsCompressor();
+            limiter.threshold.value = -10;
+            limiter.ratio.value = 20;
+
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 2048;
+
+            destNode = audioCtx.createMediaStreamDestination();
+
+            // FX Chain
+            distNode = audioCtx.createWaveShaper();
+            distNode.curve = makeDistortionCurve(0);
+            distNode.oversample = '4x';
+
+            flangerDelay = audioCtx.createDelay();
+            flangerDelay.delayTime.value = 0.005;
+            flangerFeedback = audioCtx.createGain();
+            flangerFeedback.gain.value = 0.5;
+            flangerLfo = audioCtx.createOscillator();
+            flangerLfo.frequency.value = 0.5;
+            flangerGain = audioCtx.createGain();
+            flangerGain.gain.value = 0.002;
+
+            flangerLfo.connect(flangerGain);
+            flangerGain.connect(flangerDelay.delayTime);
+            flangerDelay.connect(flangerFeedback);
+            flangerFeedback.connect(flangerDelay);
+            flangerLfo.start();
+
+            // Inputs
+            inputNode = audioCtx.createGain(); // Synth bus
+            drumBus = audioCtx.createGain();   // Drum bus
+            drumBus.gain.value = 0.8;
+
+            // Wiring: Synth -> Dist -> Flanger -> Limiter
+            inputNode.connect(distNode);
+            distNode.connect(flangerDelay);
+            distNode.connect(limiter);
+            flangerDelay.connect(limiter);
+
+            // Wiring: Drums -> Limiter (Bypass Dist/Flange for clarity)
+            drumBus.connect(limiter);
+
+            limiter.connect(masterGain);
+            masterGain.connect(analyser);
+            analyser.connect(audioCtx.destination);
+            masterGain.connect(destNode);
+
+            // Initialize 4 Global LFOs
+            for (let i = 0; i < 4; i++) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain(); // Depth scaling
+                osc.start();
+                // We don't connect them yet; we connect them dynamically to targets
+                globalLFOs.push({ osc, gain, id: i + 1 });
+                updateLFO(i + 1);
+            }
+
+            renderVisualizer();
+            document.getElementById('initAudioBtn').style.display = 'none';
+        }
+
+        function makeDistortionCurve(amount) {
+            let k = typeof amount === 'number' ? amount : 50,
+                n_samples = 44100,
+                curve = new Float32Array(n_samples),
+                deg = Math.PI / 180,
+                i = 0, x;
+            for (; i < n_samples; ++i) {
+                x = i * 2 / n_samples - 1;
+                curve[i] = (3 + k) * x * 20 * deg / (Math.PI + k * Math.abs(x));
+            }
+            return curve;
+        }
+
+        /* --- SYNTH VOICE --- */
+        class Voice {
+            constructor(freq) {
+                this.audioCtx = audioCtx;
+                this.freq = freq;
+
+                this.oscA = audioCtx.createOscillator();
+                this.oscB = audioCtx.createOscillator();
+                this.gainA = audioCtx.createGain();
+                this.gainB = audioCtx.createGain();
+                this.filter = audioCtx.createBiquadFilter();
+                this.envGain = audioCtx.createGain();
+
+                // Setup Osc A
+                this.oscA.type = document.getElementById('oscA-type').value;
+                let octA = parseInt(document.getElementById('oscA-oct').value);
+                this.oscA.frequency.value = freq * Math.pow(2, octA);
+                this.gainA.gain.value = parseFloat(document.getElementById('oscA-mix').value);
+
+                // Setup Osc B
+                this.oscB.type = document.getElementById('oscB-type').value;
+                let octB = parseInt(document.getElementById('oscB-oct').value);
+                this.oscB.frequency.value = freq * Math.pow(2, octB);
+                this.gainB.gain.value = parseFloat(document.getElementById('oscB-mix').value);
+
+                // Setup Filter
+                this.filter.type = document.getElementById('filter-type').value;
+                this.filter.frequency.value = parseFloat(document.getElementById('filter-cutoff').value);
+                this.filter.Q.value = parseFloat(document.getElementById('filter-res').value);
+
+                // Connections
+                this.oscA.connect(this.gainA);
+                this.oscB.connect(this.gainB);
+                this.gainA.connect(this.filter);
+                this.gainB.connect(this.filter);
+                this.filter.connect(this.envGain);
+                this.envGain.connect(inputNode);
+
+                // --- APPLY GLOBAL LFO MODULATION ---
+                globalLFOs.forEach(lfo => {
+                    const target = document.getElementById(`lfo${lfo.id}-target`).value;
+                    const depth = parseFloat(document.getElementById(`lfo${lfo.id}-depth`).value);
+
+                    if (depth > 0 && target !== 'none') {
+                        // Create a specific gain node for this voice connection
+                        const modGain = audioCtx.createGain();
+                        lfo.osc.connect(modGain);
+
+                        if (target === 'cutoff') {
+                            modGain.gain.value = depth * 20; // Scale
+                            modGain.connect(this.filter.frequency);
+                        } else if (target === 'pitch') {
+                            modGain.gain.value = depth * 10;
+                            modGain.connect(this.oscA.detune);
+                            modGain.connect(this.oscB.detune);
+                        }
+                    }
+                });
+
+                // Start
+                this.oscA.start();
+                this.oscB.start();
+                this.triggerAttack();
+            }
+
+            triggerAttack() {
+                const now = this.audioCtx.currentTime;
+                const a = parseFloat(document.getElementById('env-a').value);
+                const d = parseFloat(document.getElementById('env-d').value);
+                const s = parseFloat(document.getElementById('env-s').value);
+
+                this.envGain.gain.cancelScheduledValues(now);
+                this.envGain.gain.setValueAtTime(0, now);
+                this.envGain.gain.linearRampToValueAtTime(1, now + a);
+                this.envGain.gain.linearRampToValueAtTime(s, now + a + d);
+            }
+
+            triggerRelease() {
+                const now = this.audioCtx.currentTime;
+                const r = parseFloat(document.getElementById('env-r').value);
+                this.envGain.gain.cancelScheduledValues(now);
+                this.envGain.gain.setValueAtTime(this.envGain.gain.value, now);
+                this.envGain.gain.exponentialRampToValueAtTime(0.001, now + r);
+                this.oscA.stop(now + r);
+                this.oscB.stop(now + r);
+            }
+        }
+
+        /* --- DRUM ENGINE --- */
+        const DRUM_CHANNELS = ['Kick', 'Snare', 'Hat', 'Perc'];
+        let drumPatterns = [
+            Array(16).fill(false), // Kick
+            Array(16).fill(false), // Snare
+            Array(16).fill(false), // Hat
+            Array(16).fill(false)  // Perc
+        ];
+        // Drum Defaults: [Pitch, Decay]
+        let drumParams = [
+            { pitch: 50, decay: 0.5 },
+            { pitch: 150, decay: 0.2 },
+            { pitch: 800, decay: 0.1 },
+            { pitch: 300, decay: 0.3 }
+        ];
+
+        function playDrum(index) {
+            const t = audioCtx.currentTime;
+            // Get modulated Pitch from LFOs if assigned
+            let modPitchOffset = 0;
+            globalLFOs.forEach(lfo => {
+                const target = document.getElementById(`lfo${lfo.id}-target`).value;
+                const depth = parseFloat(document.getElementById(`lfo${lfo.id}-depth`).value);
+                if (target === 'drumPitch') {
+                    // Since we can't easily sample the LFO value here without AudioParams,
+                    // we will cheat by just grabbing a random value if depth is high, 
+                    // OR purely rely on static params for now. 
+                    // Correct way: Connect LFO to drum params. 
+                    // Since drums are one-shot, we can't sustain modulation easily.
+                }
+            });
+
+            const basePitch = drumParams[index].pitch;
+            const decay = drumParams[index].decay;
+
+            if (index === 0) { // KICK
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.frequency.setValueAtTime(basePitch * 3, t);
+                osc.frequency.exponentialRampToValueAtTime(basePitch, t + 0.1);
+                gain.gain.setValueAtTime(1, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + decay);
+                osc.connect(gain);
+                gain.connect(drumBus);
+                osc.start(t);
+                osc.stop(t + decay);
+            } else if (index === 1) { // SNARE
+                const noise = audioCtx.createBufferSource();
+                const noiseBuffer = audioCtx.createBuffer(1, 44100, 44100);
+                const output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < 44100; i++) output[i] = Math.random() * 2 - 1;
+                noise.buffer = noiseBuffer;
+                const noiseFilter = audioCtx.createBiquadFilter();
+                noiseFilter.type = 'highpass';
+                noiseFilter.frequency.value = 800;
+                const noiseGain = audioCtx.createGain();
+                noiseGain.gain.setValueAtTime(1, t);
+                noiseGain.gain.exponentialRampToValueAtTime(0.001, t + decay);
+
+                const osc = audioCtx.createOscillator();
+                osc.type = 'triangle';
+                osc.frequency.value = basePitch;
+                const oscGain = audioCtx.createGain();
+                oscGain.gain.setValueAtTime(0.5, t);
+                oscGain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+
+                noise.connect(noiseFilter);
+                noiseFilter.connect(noiseGain);
+                noiseGain.connect(drumBus);
+                osc.connect(oscGain);
+                oscGain.connect(drumBus);
+
+                noise.start(t);
+                osc.start(t);
+                noise.stop(t + decay);
+                osc.stop(t + decay);
+            } else if (index === 2) { // HAT
+                const noise = audioCtx.createBufferSource();
+                const noiseBuffer = audioCtx.createBuffer(1, 44100, 44100);
+                const output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < 44100; i++) output[i] = Math.random() * 2 - 1;
+                noise.buffer = noiseBuffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.value = basePitch * 4; // High freq
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.6, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05 + (decay * 0.1));
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(drumBus);
+                noise.start(t);
+                noise.stop(t + 0.2);
+            } else { // PERC (Simple Tom/Clap hybrid)
+                const osc = audioCtx.createOscillator();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(basePitch, t);
+                osc.frequency.exponentialRampToValueAtTime(basePitch / 2, t + 0.1);
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 2000;
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.5, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + decay);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(drumBus);
+                osc.start(t);
+                osc.stop(t + decay);
+            }
+        }
+
+        /* --- LOGIC & UI --- */
+
+        // Synth Note Logic
+        function noteOn(note) {
+            if (!audioCtx) initAudio();
+            if (voices[note]) return;
+            const freq = getFreq(note);
+            if (!freq) return;
+            voices[note] = new Voice(freq);
+            updateKeyUI(note, true);
+        }
+
+        function noteOff(note) {
+            if (voices[note]) {
+                voices[note].triggerRelease();
+                delete voices[note];
+                updateKeyUI(note, false);
+            }
+        }
+
+        function getFreq(noteName) {
+            const note = noteName.slice(0, -1);
+            const octave = parseInt(noteName.slice(-1));
+            const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+            const semitone = NOTES.indexOf(note);
+            const midiNum = (octave + 1) * 12 + semitone;
+            return 440 * Math.pow(2, (midiNum - 69) / 12);
+        }
+
+        // LFO UI Updates
+        function updateLFO(id) {
+            if (!audioCtx) return;
+            const lfoObj = globalLFOs[id - 1];
+            if (!lfoObj) return;
+
+            const rate = parseFloat(document.getElementById(`lfo${id}-rate`).value);
+            const shape = document.getElementById(`lfo${id}-shape`).value;
+            const target = document.getElementById(`lfo${id}-target`).value;
+            const depth = parseFloat(document.getElementById(`lfo${id}-depth`).value);
+
+            lfoObj.osc.frequency.setValueAtTime(rate, audioCtx.currentTime);
+            lfoObj.osc.type = shape;
+
+            // Handle Distortion modulation purely via variable checking in loop or AudioParam if possible
+            // Since Distortion node curve is computed, we can't easily modulate it with an AudioNode without a custom Worklet.
+            // We will skip real-time distortion modulation for this implementation or map it to simple gain.
+        }
+
+        // Attach listeners to all 4 LFOs
+        for (let i = 1; i <= 4; i++) {
+            ['rate', 'shape', 'target', 'depth'].forEach(param => {
+                document.getElementById(`lfo${i}-${param}`).addEventListener('input', () => updateLFO(i));
+            });
+        }
+
+        // Keyboard UI
+        const kbEl = document.getElementById('keyboard');
+        const OCTAVES = 2; const START_OCT = 3;
+        const NOTES_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        for (let o = 0; o < OCTAVES; o++) {
+            NOTES_NAMES.forEach(n => {
+                const noteName = n + (START_OCT + o);
+                const k = document.createElement('div');
+                k.className = `key ${n.includes('#') ? 'black' : 'white'}`;
+                k.dataset.note = noteName;
+                k.addEventListener('mousedown', () => noteOn(noteName));
+                k.addEventListener('mouseup', () => noteOff(noteName));
+                k.addEventListener('mouseleave', () => noteOff(noteName));
+                kbEl.appendChild(k);
+            });
+        }
+        function updateKeyUI(note, active) {
+            const k = document.querySelector(`.key[data-note="${note}"]`);
+            if (k) {
+                if (active) k.classList.add('active'); else k.classList.remove('active');
+            }
+        }
+        function highlightKey(note, active) {
+            const k = document.querySelector(`.key[data-note="${note}"]`);
+            if (k) {
+                if (active) k.classList.add('seq-active'); else k.classList.remove('seq-active');
+            }
+        }
+        document.addEventListener('keydown', (e) => {
+            if (e.repeat) return; const note = KEY_MAP[e.key]; if (note) noteOn(note);
+        });
+        document.addEventListener('keyup', (e) => {
+            const note = KEY_MAP[e.key]; if (note) noteOff(note);
+        });
+        document.getElementById('initAudioBtn').addEventListener('click', initAudio);
+
+        // --- SEQUENCER LOGIC ---
+        let isSeqPlaying = false;
+        let currentStep = 0;
+        let seqTimer;
+        let synthSequence = Array(16).fill().map(() => ({ active: false, pitch: 0 }));
+
+        // Synth Sequencer Grid
+        const seqGrid = document.getElementById('sequencer-grid');
+        for (let i = 0; i < 16; i++) {
+            const col = document.createElement('div');
+            col.className = 'step-col';
+            const btn = document.createElement('div');
+            btn.className = 'step-btn';
+            btn.onclick = () => {
+                synthSequence[i].active = !synthSequence[i].active;
+                btn.classList.toggle('active');
+            };
+            const slider = document.createElement('input');
+            slider.type = 'range'; slider.className = 'pitch-slider';
+            slider.min = -12; slider.max = 12; slider.value = 0; slider.step = 1;
+            slider.oninput = (e) => synthSequence[i].pitch = parseInt(e.target.value);
+            col.appendChild(btn); col.appendChild(slider); seqGrid.appendChild(col);
+        }
+
+        // Drum Sequencer Grid
+        const drumContainer = document.getElementById('drum-rows-container');
+        DRUM_CHANNELS.forEach((name, rowIdx) => {
+            const row = document.createElement('div');
+            row.className = 'drum-row';
+
+            // Label
+            const label = document.createElement('div');
+            label.className = 'drum-label';
+            label.textContent = name;
+
+            // Controls
+            const controls = document.createElement('div');
+            controls.className = 'drum-controls';
+
+            // Pitch Knob
+            const pitchInput = document.createElement('input');
+            pitchInput.type = 'range'; pitchInput.min = 20; pitchInput.max = 1000;
+            pitchInput.value = drumParams[rowIdx].pitch;
+            pitchInput.oninput = (e) => drumParams[rowIdx].pitch = parseFloat(e.target.value);
+            controls.appendChild(pitchInput);
+
+            // Steps
+            const stepsDiv = document.createElement('div');
+            stepsDiv.className = 'drum-step-container';
+            for (let i = 0; i < 16; i++) {
+                const step = document.createElement('div');
+                step.className = 'drum-step';
+                step.dataset.row = rowIdx;
+                step.dataset.step = i;
+                step.onclick = () => {
+                    drumPatterns[rowIdx][i] = !drumPatterns[rowIdx][i];
+                    step.classList.toggle('active');
+                };
+                stepsDiv.appendChild(step);
+            }
+
+            row.appendChild(label);
+            row.appendChild(controls);
+            row.appendChild(stepsDiv);
+            drumContainer.appendChild(row);
+        });
+
+        document.getElementById('seqPlayBtn').addEventListener('click', () => {
+            if (!audioCtx) initAudio();
+            isSeqPlaying = !isSeqPlaying;
+            document.getElementById('seqPlayBtn').textContent = isSeqPlaying ? "Stop" : "Play All";
+            if (isSeqPlaying) {
+                currentStep = 0;
+                scheduleNextStep();
+            } else {
+                clearTimeout(seqTimer);
+                resetSeqUI();
+            }
+        });
+
+        function resetSeqUI() {
+            document.querySelectorAll('.step-col .step-btn').forEach(c => c.classList.remove('current'));
+            document.querySelectorAll('.drum-step').forEach(c => c.classList.remove('current'));
+            document.querySelectorAll('.key').forEach(k => k.classList.remove('seq-active'));
+        }
+
+        function scheduleNextStep() {
+            const bpm = parseInt(document.getElementById('bpmInput').value);
+            const secondsPerBeat = 60.0 / bpm;
+            const stepTime = secondsPerBeat / 4;
+
+            playStep(currentStep);
+            currentStep = (currentStep + 1) % 16;
+            seqTimer = setTimeout(scheduleNextStep, stepTime * 1000);
+        }
+
+        function playStep(stepIndex) {
+            // Synth
+            const cols = document.querySelectorAll('.step-col .step-btn');
+            cols.forEach(c => c.classList.remove('current'));
+            cols[stepIndex].classList.add('current');
+            document.querySelectorAll('.key').forEach(k => k.classList.remove('seq-active'));
+
+            const sData = synthSequence[stepIndex];
+            if (sData.active) {
+                const root = 60;
+                const noteNum = root + sData.pitch;
+                const freq = 440 * Math.pow(2, (noteNum - 69) / 12);
+                const v = new Voice(freq);
+
+                const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+                const octave = Math.floor(noteNum / 12) - 1;
+                const noteName = noteNames[noteNum % 12] + octave;
+                highlightKey(noteName, true);
+                setTimeout(() => { v.triggerRelease(); highlightKey(noteName, false); }, 150);
+            }
+
+            // Drums
+            const drumSteps = document.querySelectorAll('.drum-step');
+            drumSteps.forEach(d => {
+                if (parseInt(d.dataset.step) === stepIndex) d.classList.add('current');
+                else d.classList.remove('current');
+            });
+
+            for (let r = 0; r < 4; r++) {
+                if (drumPatterns[r][stepIndex]) {
+                    playDrum(r);
+                }
+            }
+        }
+
+        /* --- VISUALIZER --- */
+        const canvas = document.getElementById('visualizer');
+        const ctx = canvas.getContext('2d');
+        function renderVisualizer() {
+            requestAnimationFrame(renderVisualizer);
+            if (!analyser) return;
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            analyser.getByteTimeDomainData(dataArray);
+            if (canvas.width !== canvas.clientWidth) {
+                canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight;
+            }
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.lineWidth = 2; ctx.strokeStyle = '#00ff9d'; ctx.beginPath();
+            const sliceWidth = canvas.width * 1.0 / bufferLength; let x = 0;
+            for (let i = 0; i < bufferLength; i++) {
+                const v = dataArray[i] / 128.0; const y = v * canvas.height / 2;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                x += sliceWidth;
+            }
+            ctx.lineTo(canvas.width, canvas.height / 2); ctx.stroke();
+        }
+
+        /* --- FX UI --- */
+        document.getElementById('fx-dist').addEventListener('input', (e) => {
+            if (distNode) distNode.curve = makeDistortionCurve(parseInt(e.target.value));
+        });
+        document.getElementById('fx-flange-mix').addEventListener('input', (e) => {
+            if (flangerGain) flangerGain.gain.value = parseFloat(e.target.value) / 50;
+        });
+
+        /* --- RECORDING --- */
+        const recBtn = document.getElementById('recordBtn');
+        recBtn.addEventListener('click', () => {
+            if (!audioCtx) initAudio();
+            if (!isRecording) startRecording(); else stopRecording();
+        });
+        function startRecording() {
+            recordedChunks = [];
+            try { mediaRecorder = new MediaRecorder(destNode.stream); } catch (err) { alert('Not supported'); return; }
+            mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+            mediaRecorder.onstop = exportAudio;
+            mediaRecorder.start();
+            isRecording = true; recBtn.textContent = "STOP REC"; recBtn.classList.add('recording');
+        }
+        function stopRecording() {
+            mediaRecorder.stop(); isRecording = false; recBtn.textContent = "REC .WAV"; recBtn.classList.remove('recording');
+        }
+        function exportAudio() {
+            const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); document.body.appendChild(a);
+            a.style = 'display: none'; a.href = url; a.download = 'neonwave_pro_rec.webm';
+            a.click(); window.URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+
+</html>
